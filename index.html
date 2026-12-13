@@ -25,10 +25,12 @@
   .t { font-variant-numeric: tabular-nums; }
   .paused .t { opacity: .5; }
   summary { cursor: pointer; }
+  #nag { padding: .5rem .8rem; border-radius: .4rem; background: #f1c40f33; }
   .tools { display: flex; flex-wrap: wrap; gap: .5rem; }
 </style>
 
 <h1>ClockIt</h1>
+<p id="nag" hidden>⚠ Hace <span id="nagDays"></span> días que no guardás un respaldo. <button id="nagBtn">Guardar ahora</button></p>
 <form id="start">
   <input id="what" list="names" placeholder="¿En qué estás?" required pattern=".*\S.*" autocomplete="off" aria-label="Nombre del timer">
   <datalist id="names"></datalist>
@@ -104,8 +106,19 @@ function busy(segs) {
   return sum;
 }
 
+// The app can sit in the background overnight: if the picker was on "today", follow it to the new today.
+let shownToday = todayStr();
+function rollover() {
+  const t = todayStr();
+  if (t === shownToday) return;
+  const follow = $('day').value === shownToday;
+  shownToday = t;
+  if (follow) { $('day').value = t; render(); }
+}
+
 // ponytail: only updates text each second, so the buttons aren't replaced mid-click
 function tick() {
+  rollover();
   const now = Date.now();
   for (const el of $('running').querySelectorAll('[data-start]')) el.textContent = fmt(+el.dataset.acc + now - el.dataset.start);
   const segs = ofDay(db, selDay(), now), rows = totals(segs), sum = busy(segs);
@@ -143,6 +156,11 @@ function render() {
     <i class=dot style="background:${esc(col(n))}"></i>
     <input name=to value="${esc(n)}" required pattern=".*\\S.*" aria-label="Nuevo nombre para ${esc(n)}">
     <button>Renombrar</button></form></li>`).join('') || '<li>Nada todavía</li>';
+
+  // Backup reminder: 7+ days since the last backup (or since the first segment, if never backed up).
+  const days = Math.floor((now - (+localStorage.clockitBackup || db.log[0]?.start)) / 864e5);
+  $('nag').hidden = !(days >= 7); // no data and no backup: NaN, stays hidden
+  $('nagDays').textContent = days;
   tick();
 }
 
@@ -225,7 +243,11 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1e4); // delayed: revoking right away can cancel the download in Safari
 }
 $('csv').onclick = () => download(`clockit-${todayStr()}.csv`, toCSV(db, Date.now()), 'text/csv');
-$('backup').onclick = () => download(`clockit-respaldo-${todayStr()}.json`, JSON.stringify(db), 'application/json');
+$('backup').onclick = $('nagBtn').onclick = () => {
+  download(`clockit-respaldo-${todayStr()}.json`, JSON.stringify(db), 'application/json');
+  localStorage.clockitBackup = Date.now(); // separate key: restoring an old backup doesn't rewind it
+  render();
+};
 
 // A backup file comes from outside: check its shape before it replaces everything.
 const valid = d => Array.isArray(d?.log) && Array.isArray(d?.running)
