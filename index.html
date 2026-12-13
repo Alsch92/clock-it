@@ -8,56 +8,83 @@
 <link rel="icon" href="icon.svg">
 <title>ClockIt</title>
 <style>
-  body { font: 18px system-ui, sans-serif; max-width: 30rem; margin: 2rem auto; padding: 0 1rem; }
-  form { display: flex; gap: .5rem; }
-  input, button { font: inherit; padding: .6rem .9rem; }
+  [hidden] { display: none !important; }
+  body { font: 18px system-ui, sans-serif; box-sizing: border-box; max-width: 30rem; min-height: 100dvh; margin: 0 auto; padding: 0 1rem; display: flex; flex-direction: column; }
+  input, button { font: inherit; color: inherit; box-sizing: border-box; padding: .6rem .9rem; border: 1px solid #8886; border-radius: .5rem; background: none; }
+  button { background: #8883; border-color: transparent; cursor: pointer; }
+  section { padding-bottom: 1rem; }
+  h2 { font-size: .8em; opacity: .7; margin: 1.8rem 0 .3rem; }
+  h2:has(+ ul:empty) { display: none; }
+
+  /* the page scrolls; the name box sticks to the top and the tabs to the bottom */
+  #start { position: sticky; top: 0; z-index: 1; display: flex; gap: .5rem; padding: 1rem 0; background: Canvas; }
   #what { flex: 1; min-width: 0; }
-  ul { list-style: none; padding: 0; }
-  li { display: flex; gap: 1rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid #8884; }
-  #running li { gap: .6rem; }
+  #start button { background: #c0392b; color: #fff; }
+  #tabs { position: sticky; bottom: 0; z-index: 1; display: flex; margin: auto -1rem 0; background: Canvas; border-top: 1px solid #8884; }
+  #tabs button { flex: 1; padding: 1rem 0; border: 0; border-top: 2px solid transparent; border-radius: 0; background: none; opacity: .65; }
+  #tabs [aria-current] { border-color: #e74c3c; opacity: 1; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid #8884; }
+  .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .t { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dot { flex: none; width: .8rem; height: .8rem; border-radius: 50%; }
+  .paused .t { opacity: .5; }
   /* pointer-events: taps land on the button itself, whose data-* the click handler reads */
   #running svg { display: block; width: 1em; height: 1em; fill: currentColor; pointer-events: none; }
-  .n { flex: 1; overflow-wrap: anywhere; }
-  input[type=color] { width: 2rem; height: 2rem; padding: 0; border: none; background: none; cursor: pointer; }
-  .dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; }
-  .edit form { flex: 1; flex-wrap: wrap; align-items: center; }
-  .edit input, .edit button { font-size: .85em; padding: .3rem .5rem; }
-  #segs .n { flex-basis: 100%; }
-  #renames input { flex: 1; min-width: 0; }
-  .t { font-variant-numeric: tabular-nums; }
-  .paused .t { opacity: .5; }
-  summary { cursor: pointer; }
-  #nag { padding: .5rem .8rem; border-radius: .4rem; background: #f1c40f33; }
-  .tools { display: flex; flex-wrap: wrap; gap: .5rem; }
+  input[type=color] { flex: none; width: 2rem; height: 2rem; padding: .3rem; border: 0; cursor: pointer; }
+  ::-webkit-color-swatch-wrapper { padding: 0; }
+  ::-webkit-color-swatch { border: 0; border-radius: 50%; }
+
+  /* a one-line row that opens its form when tapped */
+  details { flex: 1; min-width: 0; }
+  summary { display: flex; gap: .6rem; align-items: center; padding: .3rem 0; cursor: pointer; }
+  summary .t { min-width: 10.5ch; } /* "ahora" is narrower than "14:05": keeps the dots aligned */
+  summary::after { content: ''; flex: none; width: .4rem; height: .4rem; margin: 0 .3rem; border: solid; border-width: 0 2px 2px 0; opacity: .5; transform: rotate(45deg); }
+  [open] > summary::after { transform: rotate(-135deg); }
+  details form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem 0; }
+  details label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; }
+  details input { flex: 1; min-width: 0; max-width: 18rem; }
+
+  #day { width: 100%; margin: 1rem 0 .5rem; }
+  #data button { display: block; width: 100%; padding: .9rem 0; text-align: left; background: none; border: 0; border-bottom: 1px solid #8884; border-radius: 0; }
+  #nag { margin: 1rem 0 0; padding: .5rem .8rem; border-radius: .5rem; background: #f1c40f33; }
 </style>
 
-<h1>ClockIt</h1>
-<p id="nag" hidden>⚠ Hace <span id="nagDays"></span> días que no guardás un respaldo. <button id="nagBtn">Guardar ahora</button></p>
-<form id="start">
-  <input id="what" list="names" placeholder="¿En qué estás?" required pattern=".*\S.*" autocomplete="off" aria-label="Nombre del timer">
-  <datalist id="names"></datalist>
-  <button>▶ Iniciar</button>
-</form>
-<ul id="running"></ul>
-<p><label>Día <input type="date" id="day"></label></p>
-<details>
-  <summary>Resumen del día</summary>
+<section id="timers">
+  <p id="nag" hidden>⚠ Hace <span id="nagDays"></span> días que no guardás un respaldo. <button id="nagBtn">Guardar ahora</button></p>
+  <form id="start">
+    <input id="what" list="names" placeholder="¿En qué estás?" required pattern=".*\S.*" autocomplete="off" aria-label="Nombre del timer">
+    <datalist id="names"></datalist>
+    <button>Iniciar</button>
+  </form>
+  <ul id="running"></ul>
+</section>
+
+<section id="dia" hidden>
+  <input type="date" id="day" aria-label="Día">
   <ul id="summary"></ul>
-</details>
-<details>
-  <summary>Editar tramos del día</summary>
-  <ul id="segs" class="edit"></ul>
-</details>
-<details>
-  <summary>Nombres</summary>
-  <ul id="renames" class="edit"></ul>
-</details>
-<p class="tools">
-  <button id="csv">⬇ Exportar CSV</button>
-  <button id="backup">⬇ Guardar respaldo</button>
-  <button id="restoreBtn">⬆ Restaurar respaldo</button>
-  <input type="file" id="restore" accept=".json,application/json" hidden>
-</p>
+  <h2>Tramos</h2>
+  <ul id="segs"></ul>
+</section>
+
+<section id="mas" hidden>
+  <h2>Datos</h2>
+  <div id="data">
+    <button id="backup">Guardar respaldo</button>
+    <button id="restoreBtn">Restaurar respaldo</button>
+    <button id="csv">Exportar CSV</button>
+    <input type="file" id="restore" accept=".json,application/json" hidden>
+  </div>
+  <h2>Nombres</h2>
+  <ul id="renames"></ul>
+</section>
+
+<nav id="tabs">
+  <button data-tab="timers" aria-current="page">Timers</button>
+  <button data-tab="dia">Día</button>
+  <button data-tab="mas">Más</button>
+</nav>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -73,6 +100,7 @@ const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const fmt = ms => { const s = Math.floor(ms / 1000), p = n => String(n).padStart(2, '0'); return `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
 const when = ms => new Date(ms).toLocaleString('sv'); // 'sv' locale = "2026-12-13 14:05:00" in local time
 const local = ms => when(ms).slice(0, 16).replace(' ', 'T'); // value format for <input type=datetime-local>
+const hm = ms => when(ms).slice(11, 16); // "14:05"
 const range = (s, e) => `${when(s).slice(0, 16)} → ${e ? when(e).slice(0, 16) : 'en curso'}`;
 const todayStr = () => new Date().toLocaleDateString('sv'); // "2026-12-13"
 const nextDay = day => { const d = new Date(day); return d.setDate(d.getDate() + 1); }; // not +24h: DST days are 23/25h
@@ -83,6 +111,7 @@ const selDay = () => $('day').value ? new Date($('day').value + 'T00:00').getTim
 // colors: {name: '#rrggbb'}, per name so reused names and the summary share it
 let db = load();
 const done = t => (t.acc || 0) + db.log.reduce((s, l) => s + (l.id === t.id ? l.end - l.start : 0), 0); // timer's closed segments
+const dot = n => `<i class=dot style="background:${esc(col(n))}"></i>`;
 const names = () => [...new Set([...db.log, ...db.running].map(e => e.name))].sort((a, b) => a.localeCompare(b));
 
 // Segments [name, start, end] clipped to the day starting at local midnight `day`. Running timers count up to now.
@@ -125,7 +154,7 @@ function tick() {
   for (const el of $('running').querySelectorAll('[data-start]')) el.textContent = fmt(+el.dataset.acc + now - el.dataset.start);
   const segs = ofDay(db, selDay(), now), rows = totals(segs), sum = busy(segs);
   $('summary').innerHTML = rows.length
-    ? rows.map(([n, ms]) => `<li><i class=dot style="background:${esc(col(n))}"></i><span class=n>${esc(n)}</span><span class=t>${fmt(ms)}</span></li>`).join('')
+    ? rows.map(([n, ms]) => `<li>${dot(n)}<span class=n>${esc(n)}</span><span class=t>${fmt(ms)}</span></li>`).join('')
       + `<li><i class=dot></i><b class=n>Total</b><b class=t>${fmt(sum)}</b></li>`
     : '<li>Nada todavía</li>';
 }
@@ -134,12 +163,13 @@ function render() {
   // Inline SVG, not \u23F8\u25B6\u25A0 characters: Android draws some as emoji and some as text, at different sizes.
   const ICON = { pause: 'M2 1h2v8H2zM6 1h2v8H6z', play: 'M2.5 1l6.5 4-6.5 4z', stop: 'M1.5 1.5h7v7h-7z' };
   const btn = (i, a, icon, label) => `<button data-i=${i} data-a=${a} title="${label}" aria-label="${label}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="${ICON[icon]}"/></svg></button>`;
+  // newest first: with a long list, the timer you just started is the one in view
   $('running').innerHTML = db.running.map((t, i) => `<li class="${t.start ? '' : 'paused'}">
     <input type=color data-i=${i} value="${esc(col(t.name))}" aria-label="Color de ${esc(t.name)}">
     <span class=n>${esc(t.name)}</span>
     <span class=t ${t.start ? `data-start=${t.start} data-acc=${done(t)}` : ''}>${fmt(done(t))}</span>
     ${t.start ? btn(i, 'toggle', 'pause', 'Pausar') : btn(i, 'toggle', 'play', 'Seguir')}
-    ${btn(i, 'stop', 'stop', 'Terminar')}</li>`).join('');
+    ${btn(i, 'stop', 'stop', 'Terminar')}</li>`).reverse().join('');
 
   // Segments touching the picked day. Each row is its own form, so nothing changes until "Guardar".
   const day = selDay(), next = nextDay(day), now = Date.now();
@@ -147,18 +177,22 @@ function render() {
     ...db.log.map((s, i) => [s, `data-l=${i}`]),
     ...db.running.map((t, i) => [t, `data-r=${i}`]).filter(([t]) => t.start),
   ].filter(([s]) => s.start < next && (s.end ?? now) > day).sort((a, b) => a[0].start - b[0].start);
-  $('segs').innerHTML = segs.map(([s, ref]) => `<li><form ${ref}>
-    <span class=n><i class=dot style="background:${esc(col(s.name))}"></i> ${esc(s.name)}</span>
-    <input type=datetime-local name=start value=${local(s.start)} required aria-label="Inicio">
-    ${s.end ? `<input type=datetime-local name=end value=${local(s.end)} required aria-label="Fin">` : '<span>en curso</span>'}
-    <button>Guardar</button><button name=del formnovalidate>Borrar</button></form></li>`).join('') || '<li>Nada todavía</li>';
+  $('segs').innerHTML = segs.map(([s, ref]) => `<li><details>
+    <summary><span class=t>${hm(s.start)}–${s.end ? hm(s.end) : 'ahora'}</span>${dot(s.name)}<span class=n>${esc(s.name)}</span></summary>
+    <form ${ref}>
+      <label>Inicio <input type=datetime-local name=start value=${local(s.start)} required></label>
+      ${s.end ? `<label>Fin <input type=datetime-local name=end value=${local(s.end)} required></label>` : ''}
+      <button>Guardar</button><button name=del formnovalidate>Borrar</button>
+    </form></details></li>`).join('');
 
   const all = names();
   $('names').innerHTML = all.map(n => `<option value="${esc(n)}">`).join('');
-  $('renames').innerHTML = all.map(n => `<li><form data-n="${esc(n)}">
-    <i class=dot style="background:${esc(col(n))}"></i>
-    <input name=to value="${esc(n)}" required pattern=".*\\S.*" aria-label="Nuevo nombre para ${esc(n)}">
-    <button>Renombrar</button></form></li>`).join('') || '<li>Nada todavía</li>';
+  $('renames').innerHTML = all.map(n => `<li><details>
+    <summary>${dot(n)}<span class=n>${esc(n)}</span></summary>
+    <form data-n="${esc(n)}">
+      <input name=to value="${esc(n)}" required pattern=".*\\S.*" aria-label="Nuevo nombre para ${esc(n)}">
+      <button>Renombrar</button>
+    </form></details></li>`).join('');
 
   // Backup reminder: 7+ days since the last backup (or since the first segment, if never backed up).
   const days = Math.floor((now - (+localStorage.clockitBackup || db.log[0]?.start)) / 864e5);
@@ -176,6 +210,7 @@ $('start').onsubmit = e => {
   e.preventDefault();
   startTimer($('what').value.trim());
   $('what').value = '';
+  scrollTo(0, 0);
 };
 // change (not input) fires once the picker closes, so re-rendering doesn't yank it away mid-pick
 $('running').onchange = e => {
@@ -269,6 +304,29 @@ $('restore').onchange = async e => {
   localStorage.clockit = JSON.stringify(d);
   db = load(); render();
 };
+
+// Tabs. Timers is the base screen and the others sit one step above it in the history,
+// so Android's back button returns to Timers instead of closing the app.
+let tab;
+function show(to) {
+  tab = to;
+  for (const b of $('tabs').children) {
+    const on = b.dataset.tab === to;
+    $(b.dataset.tab).hidden = !on;
+    b.ariaCurrent = on ? 'page' : null;
+  }
+  scrollTo(0, 0);
+}
+$('tabs').onclick = e => {
+  const to = e.target.dataset.tab, from = tab;
+  if (!to || to === from) return;
+  show(to);
+  if (to === 'timers') history.back();
+  else if (from === 'timers') history.pushState(to, '');
+  else history.replaceState(to, '');
+};
+addEventListener('popstate', e => show(e.state ?? 'timers'));
+show(history.state ?? 'timers'); // a reload stays on the same tab
 
 addEventListener('storage', () => { db = load(); render(); }); // two tabs open don't overwrite each other
 setInterval(tick, 1000);
