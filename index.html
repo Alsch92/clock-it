@@ -15,6 +15,8 @@
   ul { list-style: none; padding: 0; }
   li { display: flex; gap: 1rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid #8884; }
   #running li { gap: .6rem; }
+  /* pointer-events: taps land on the button itself, whose data-* the click handler reads */
+  #running svg { display: block; width: 1em; height: 1em; fill: currentColor; pointer-events: none; }
   .n { flex: 1; overflow-wrap: anywhere; }
   input[type=color] { width: 2rem; height: 2rem; padding: 0; border: none; background: none; cursor: pointer; }
   .dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; }
@@ -129,14 +131,15 @@ function tick() {
 }
 
 function render() {
-  // \uFE0E: show the symbol as text, not as a colored emoji (iOS)
-  const btn = (i, a, icon, label) => `<button data-i=${i} data-a=${a} title="${label}" aria-label="${label}">${icon}\uFE0E</button>`;
+  // Inline SVG, not \u23F8\u25B6\u25A0 characters: Android draws some as emoji and some as text, at different sizes.
+  const ICON = { pause: 'M2 1h2v8H2zM6 1h2v8H6z', play: 'M2.5 1l6.5 4-6.5 4z', stop: 'M1.5 1.5h7v7h-7z' };
+  const btn = (i, a, icon, label) => `<button data-i=${i} data-a=${a} title="${label}" aria-label="${label}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="${ICON[icon]}"/></svg></button>`;
   $('running').innerHTML = db.running.map((t, i) => `<li class="${t.start ? '' : 'paused'}">
     <input type=color data-i=${i} value="${esc(col(t.name))}" aria-label="Color de ${esc(t.name)}">
     <span class=n>${esc(t.name)}</span>
     <span class=t ${t.start ? `data-start=${t.start} data-acc=${done(t)}` : ''}>${fmt(done(t))}</span>
-    ${t.start ? btn(i, 'toggle', '⏸', 'Pausar') : btn(i, 'toggle', '▶', 'Seguir')}
-    ${btn(i, 'stop', '■', 'Terminar')}</li>`).join('');
+    ${t.start ? btn(i, 'toggle', 'pause', 'Pausar') : btn(i, 'toggle', 'play', 'Seguir')}
+    ${btn(i, 'stop', 'stop', 'Terminar')}</li>`).join('');
 
   // Segments touching the picked day. Each row is its own form, so nothing changes until "Guardar".
   const day = selDay(), next = nextDay(day), now = Date.now();
