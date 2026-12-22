@@ -89,7 +89,8 @@
 <script>
 const $ = id => document.getElementById(id);
 const load = () => {
-  const d = { running: [], log: [], colors: {}, ...JSON.parse(localStorage.clockit || '{}') };
+  const d = { running: [], log: [], ...JSON.parse(localStorage.clockit || '{}') };
+  d.colors = Object.assign(Object.create(null), d.colors); // no prototype: a timer named "constructor" or "__proto__" is just another key
   d.running.forEach(t => t.id ??= Math.random()); // timers from before ids existed; their earlier time stays in acc
   return d;
 };
@@ -121,11 +122,9 @@ function ofDay(db, day, now) {
     .map(e => [e.name, Math.max(e.start, day), Math.min(e.end ?? now, next)]).filter(([, s, e]) => e > s);
 }
 
-// Time per name, biggest first.
+// Time per name, biggest first. Like the total, a name's overlapping segments count once.
 function totals(segs) {
-  const t = {};
-  for (const [n, s, e] of segs) t[n] = (t[n] || 0) + e - s;
-  return Object.entries(t).sort((a, b) => b[1] - a[1]);
+  return [...Map.groupBy(segs, s => s[0])].map(([n, g]) => [n, busy(g)]).sort((a, b) => b[1] - a[1]);
 }
 
 // Real time covered by at least one timer: parallel timers count once, gaps not at all.
@@ -203,7 +202,11 @@ function render() {
 
 function startTimer(name) {
   db.colors[name] ??= PALETTE[Object.keys(db.colors).length % PALETTE.length];
-  db.running.push({ id: Math.random(), name, start: Date.now() });
+  // a name already in the list resumes that timer instead of adding a twin, and moves it to the top
+  const i = db.running.findIndex(t => t.name === name);
+  const t = i < 0 ? { id: Math.random(), name } : db.running.splice(i, 1)[0];
+  t.start ??= Date.now();
+  db.running.push(t);
   save(); render();
 }
 $('start').onsubmit = e => {
@@ -218,9 +221,13 @@ $('running').onchange = e => {
   db.colors[db.running[e.target.dataset.i].name] = e.target.value;
   save(); render();
 };
+// ponytail: ignores taps for 400 ms after each one. The list redraws at once, so a double tap's second hit
+// would land on the row that just moved under the finger. Ceiling: a real second tap that fast is dropped.
+let calm = 0;
 $('running').onclick = e => {
   const { i, a } = e.target.dataset;
-  if (!a) return;
+  if (!a || Date.now() < calm) return;
+  calm = Date.now() + 400;
   const t = db.running[i], now = Date.now();
   if (t.start) { // close the current segment (pause or stop)
     db.log.push({ id: t.id, name: t.name, start: t.start, end: now });
@@ -229,7 +236,8 @@ $('running').onclick = e => {
   if (a === 'stop') db.running.splice(i, 1);
   save(); render();
 };
-$('segs').oninput = e => e.target.setCustomValidity('');
+// clears the whole row: the error sits on Fin even when Inicio is the field being fixed
+$('segs').oninput = e => { for (const x of e.target.form.elements) x.setCustomValidity(''); };
 $('segs').onsubmit = e => {
   e.preventDefault();
   const f = e.target, { l, r } = f.dataset, seg = l ? db.log[l] : db.running[r], now = Date.now();
@@ -268,7 +276,8 @@ $('day').onchange = render;
 
 // Every segment ever recorded, one row each. Running timers are included with an empty "fin".
 function toCSV(db, now) {
-  const cell = v => `"${String(v).replace(/"/g, '""')}"`;
+  // a leading = + - @ gets a ' so Sheets and Excel show the name instead of running it as a formula
+  const cell = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
   const rows = [...db.log, ...db.running.filter(t => t.start)]
     .map(e => [e.name, when(e.start), e.end ? when(e.end) : '', fmt((e.end ?? now) - e.start)]);
   return '\uFEFF' + [['nombre', 'inicio', 'fin', 'duracion'], ...rows].map(r => r.map(cell).join(',')).join('\r\n'); // BOM so Excel reads accents
@@ -341,12 +350,15 @@ if (location.search) history.replaceState(null, '', location.pathname); // so a 
 navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // offline support (sw.js); fails on file://, the app works without it
 
-// self-check (console): clipping at both midnights, running timer, paused timer ignored, overlap counted once, gap not counted
+// self-check (console): clipping at both midnights, running timer, paused timer ignored, overlap counted once
+// (in the total and within a name), gap not counted; odd names and CSV formulas
 { const d = new Date(2026, 0, 2).getTime(), h = 36e5, prev = new Date(2026, 0, 1).getTime();
   const x = {
     log: [{ name: 'a', start: d - h, end: d + h }, { name: 'b', start: d + 2 * h, end: d + 2.5 * h }],
-    running: [{ name: 'a', start: d + 2 * h }, { name: 'a', start: null, acc: 5 * h }],
+    running: [{ name: 'a', start: d + 2 * h }, { name: 'a', start: d + 2.5 * h }, { name: 'a', start: null, acc: 5 * h }],
   }, segs = ofDay(x, d, d + 3 * h), r = totals(segs);
   console.assert(r[0][1] === 2 * h && r[1][1] === h / 2 && busy(segs) === 2 * h && busy(ofDay(x, prev, d + 3 * h)) === h,
-    'ofDay/totals/busy broken', r, busy(segs)); }
+    'ofDay/totals/busy broken', r, busy(segs));
+  console.assert(typeof col('toString') === 'string' && toCSV({ log: [{ name: '=1+1', start: 0, end: 1 }], running: [] }, 1).includes(`"'=1+1"`),
+    'prototype names or CSV formula escaping broken'); }
 </script>
