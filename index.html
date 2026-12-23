@@ -8,31 +8,49 @@
 <link rel="icon" href="icon.svg">
 <title>ClockIt</title>
 <style>
+  /* --accent decorates; --primary is darker so white text on it stays readable */
+  :root { --accent: #e74c3c; --primary: #c0392b; --danger: light-dark(#c0392b, #ff7b6b); --line: #8884; --soft: #8882; }
   [hidden] { display: none !important; }
   body { font: 18px system-ui, sans-serif; box-sizing: border-box; max-width: 30rem; min-height: 100dvh; margin: 0 auto; padding: 0 1rem; display: flex; flex-direction: column; }
-  input, button { font: inherit; color: inherit; box-sizing: border-box; padding: .6rem .9rem; border: 1px solid #8886; border-radius: .5rem; background: none; }
-  button { background: #8883; border-color: transparent; cursor: pointer; }
+  input, button { font: inherit; color: inherit; box-sizing: border-box; padding: .6rem .9rem; border: 1px solid #8886; border-radius: .6rem; background: none; }
+  button { background: var(--soft); border-color: transparent; cursor: pointer; }
+  .primary { background: var(--primary); color: #fff; }
+  .danger { margin-left: auto; color: var(--danger); background: none; border-color: currentColor; } /* away from Guardar, at the far end */
   section { padding-bottom: 1rem; }
-  h2 { font-size: .8em; opacity: .7; margin: 1.8rem 0 .3rem; }
+  h2 { font-size: .7em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: 2rem 0 .3rem; }
   h2:has(+ ul:empty) { display: none; }
+  .hint { opacity: .6; text-align: center; line-height: 1.5; }
 
   /* the page scrolls; the name box sticks to the top and the tabs to the bottom */
-  #start { position: sticky; top: 0; z-index: 1; display: flex; gap: .5rem; padding: 1rem 0; background: Canvas; }
+  #start { position: sticky; top: 0; z-index: 1; display: flex; gap: .5rem; padding: 1rem 0 .6rem; background: Canvas; }
   #what { flex: 1; min-width: 0; }
-  #start button { background: #c0392b; color: #fff; }
-  #tabs { position: sticky; bottom: 0; z-index: 1; display: flex; margin: auto -1rem 0; background: Canvas; border-top: 1px solid #8884; }
+  #tabs { position: sticky; bottom: 0; z-index: 1; display: flex; margin: auto -1rem 0; background: Canvas; border-top: 1px solid var(--line); }
   #tabs button { flex: 1; padding: 1rem 0; border: 0; border-top: 2px solid transparent; border-radius: 0; background: none; opacity: .65; }
-  #tabs [aria-current] { border-color: #e74c3c; opacity: 1; }
+  #tabs [aria-current] { border-color: var(--accent); opacity: 1; font-weight: 600; }
 
   ul { list-style: none; margin: 0; padding: 0; }
-  li { display: flex; gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid #8884; }
+  li { display: flex; gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--line); }
   .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .t { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dot { flex: none; width: .8rem; height: .8rem; border-radius: 50%; }
-  .paused .t { opacity: .5; }
+
+  /* Timers: one card per timer, tinted with its color while it runs, an outline while paused */
+  #today { margin: 0 0 .8rem; font-size: .85em; opacity: .65; text-align: right; }
+  /* tight padding and gaps leave the name room on 360 px phones; the swatch's own .3rem padding insets its dot as much as the buttons */
+  #running li { --c: #888; gap: .6rem; margin-bottom: .6rem; padding: .6rem .6rem .6rem .3rem; border: 1px solid transparent; border-radius: 1rem; background: color-mix(in srgb, var(--c) 14%, Canvas); }
+  #running li.paused { background: none; border: 1px dashed #8887; }
+  /* name on its own line so it rarely wraps; the time and the state share the line below */
+  .info { flex: 1; min-width: 0; }
+  .meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; margin-top: .1rem; }
+  .meta small { font-size: .72em; opacity: .65; }
+  #running .t { font-size: 1.1em; font-weight: 600; }
+  #running .paused .t { font-weight: 400; opacity: .55; }
+  #running button { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--c) 24%, Canvas); }
+  #running .paused button { background: var(--soft); }
   /* pointer-events: taps land on the button itself, whose data-* the click handler reads */
-  #running svg { display: block; width: 1em; height: 1em; fill: currentColor; pointer-events: none; }
-  input[type=color] { flex: none; width: 2rem; height: 2rem; padding: .3rem; border: 0; cursor: pointer; }
+  #running svg { display: block; width: .9em; height: .9em; fill: currentColor; pointer-events: none; }
+  #hint { padding: 3rem 1rem; }
+  input[type=color] { flex: none; width: 1.9rem; height: 1.9rem; padding: .3rem; border: 0; border-radius: 50%; cursor: pointer; }
   ::-webkit-color-swatch-wrapper { padding: 0; }
   ::-webkit-color-swatch { border: 0; border-radius: 50%; }
 
@@ -40,29 +58,50 @@
   details { flex: 1; min-width: 0; }
   summary { display: flex; gap: .6rem; align-items: center; padding: .3rem 0; cursor: pointer; }
   summary .t { min-width: 10.5ch; } /* "ahora" is narrower than "14:05": keeps the dots aligned */
+  summary .d { font-size: .8em; opacity: .55; white-space: nowrap; }
   summary::after { content: ''; flex: none; width: .4rem; height: .4rem; margin: 0 .3rem; border: solid; border-width: 0 2px 2px 0; opacity: .5; transform: rotate(45deg); }
   [open] > summary::after { transform: rotate(-135deg); }
-  details form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem 0; }
+  details form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem 0 .8rem; }
   details label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; }
   details input { flex: 1; min-width: 0; max-width: 18rem; }
+  details label input { flex: 0 1 auto; width: min(18rem, 100% - 4rem); } /* same width for Inicio and Fin, so they line up on narrow phones too */
 
-  #day { width: 100%; margin: 1rem 0 .5rem; }
-  #data button { display: block; width: 100%; padding: .9rem 0; text-align: left; background: none; border: 0; border-bottom: 1px solid #8884; border-radius: 0; }
-  #nag { margin: 1rem 0 0; padding: .5rem .8rem; border-radius: .5rem; background: #f1c40f33; }
+  /* Día: ‹ date › on top, then the day's total as the headline of its list */
+  #daynav { display: flex; gap: .5rem; margin: 1rem 0 .4rem; }
+  #day { flex: 1; min-width: 0; }
+  #daynav button { flex: none; width: 3rem; padding: 0; font-size: 1.5em; line-height: 1; }
+  #daynav button:disabled { opacity: .3; cursor: default; }
+  #summary .total { padding: .6rem 0; border-bottom-width: 2px; }
+  #summary .total .n { font-weight: 600; }
+  #summary .total .n::first-letter { text-transform: uppercase; }
+  #summary .total .t { font-size: 1.7em; font-weight: 700; }
+  #summary .hint { justify-content: center; padding: 1.5rem 0; border: 0; }
+
+  #data button { display: block; width: 100%; padding: .8rem 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  #data small { display: block; font-size: .72em; opacity: .6; margin-top: .15rem; }
+  #nag { display: flex; align-items: center; gap: .8rem; margin: 1rem 0 0; padding: .6rem .6rem .6rem .9rem; border-radius: .8rem; background: #f1c40f33; font-size: .9em; line-height: 1.35; }
+  #nag > span { flex: 1; }
+  #nag button { flex: none; background: #f1c40f66; }
 </style>
 
 <section id="timers">
-  <p id="nag" hidden>⚠ Hace <span id="nagDays"></span> días que no guardás un respaldo. <button id="nagBtn">Guardar ahora</button></p>
+  <p id="nag" hidden><span>Hace <span id="nagDays"></span> días que no guardás un respaldo.</span> <button id="nagBtn">Guardar ahora</button></p>
   <form id="start">
-    <input id="what" list="names" placeholder="¿En qué estás?" required pattern=".*\S.*" autocomplete="off" aria-label="Nombre del timer">
+    <input id="what" list="names" placeholder="¿En qué estás?" required pattern=".*\S.*" autocomplete="off" enterkeyhint="go" aria-label="Nombre del timer">
     <datalist id="names"></datalist>
-    <button>Iniciar</button>
+    <button class="primary">Iniciar</button>
   </form>
+  <p id="today" hidden>Hoy llevás <b class="t"></b></p>
   <ul id="running"></ul>
+  <p class="hint" id="hint" hidden>Escribí en qué estás y tocá Iniciar.<br>Podés tener varios timers a la vez.</p>
 </section>
 
 <section id="dia" hidden>
-  <input type="date" id="day" aria-label="Día">
+  <div id="daynav">
+    <button id="prev" aria-label="Día anterior">‹</button>
+    <input type="date" id="day" aria-label="Día">
+    <button id="next" aria-label="Día siguiente">›</button>
+  </div>
   <ul id="summary"></ul>
   <h2>Tramos</h2>
   <ul id="segs"></ul>
@@ -71,9 +110,9 @@
 <section id="mas" hidden>
   <h2>Datos</h2>
   <div id="data">
-    <button id="backup">Guardar respaldo</button>
-    <button id="restoreBtn">Restaurar respaldo</button>
-    <button id="csv">Exportar CSV</button>
+    <button id="backup">Guardar respaldo<small id="lastBackup"></small></button>
+    <button id="restoreBtn">Restaurar respaldo<small>Reemplaza todos los datos por los del archivo</small></button>
+    <button id="csv">Exportar CSV<small>Todos los tramos, para abrir en Sheets o Excel</small></button>
     <input type="file" id="restore" accept=".json,application/json" hidden>
   </div>
   <h2>Nombres</h2>
@@ -105,8 +144,15 @@ const hm = ms => when(ms).slice(11, 16); // "14:05"
 const range = (s, e) => `${when(s).slice(0, 16)} → ${e ? when(e).slice(0, 16) : 'en curso'}`;
 const todayStr = () => new Date().toLocaleDateString('sv'); // "2026-12-13"
 const nextDay = day => { const d = new Date(day); return d.setDate(d.getDate() + 1); }; // not +24h: DST days are 23/25h
+const midnight = () => new Date().setHours(0, 0, 0, 0);
+const daysAgo = ms => Math.round((midnight() - new Date(ms).setHours(0, 0, 0, 0)) / 864e5); // calendar days; round: DST days are 23/25h
+const rel = new Intl.RelativeTimeFormat('es', { numeric: 'auto' }); // rel.format(-1, 'day') = "ayer"
+// "hoy", "ayer", or "viernes, 18 de diciembre"
+const dayName = day => daysAgo(day) === 0 || daysAgo(day) === 1 ? rel.format(-daysAgo(day), 'day')
+  : new Date(day).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+const dur = ms => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }; // "25 min", "1 h 05"
 // local midnight of the picked day ("YYYY-MM-DD" alone would parse as UTC, hence the T00:00)
-const selDay = () => $('day').value ? new Date($('day').value + 'T00:00').getTime() : new Date().setHours(0, 0, 0, 0);
+const selDay = () => $('day').value ? new Date($('day').value + 'T00:00').getTime() : midnight();
 // running: [{id, name, start, acc?}] (start null = paused; acc only on timers from before ids existed)
 // log: [{id, name, start, end}], one entry per closed segment, id = its timer; timestamps in ms
 // colors: {name: '#rrggbb'}, per name so reused names and the summary share it
@@ -141,9 +187,9 @@ let shownToday = todayStr();
 function rollover() {
   const t = todayStr();
   if (t === shownToday) return;
-  const follow = $('day').value === shownToday;
+  if ($('day').value === shownToday) $('day').value = t;
   shownToday = t;
-  if (follow) { $('day').value = t; render(); }
+  render(); // also when not following: "El último fue ayer" and the backup reminder count calendar days
 }
 
 // ponytail: only updates text each second, so the buttons aren't replaced mid-click
@@ -151,22 +197,28 @@ function tick() {
   rollover();
   const now = Date.now();
   for (const el of $('running').querySelectorAll('[data-start]')) el.textContent = fmt(+el.dataset.acc + now - el.dataset.start);
-  const segs = ofDay(db, selDay(), now), rows = totals(segs), sum = busy(segs);
-  $('summary').innerHTML = rows.length
-    ? rows.map(([n, ms]) => `<li>${dot(n)}<span class=n>${esc(n)}</span><span class=t>${fmt(ms)}</span></li>`).join('')
-      + `<li><i class=dot></i><b class=n>Total</b><b class=t>${fmt(sum)}</b></li>`
-    : '<li>Nada todavía</li>';
+  const today = busy(ofDay(db, midnight(), now));
+  $('today').hidden = !today;
+  $('today').lastChild.textContent = fmt(today);
+  // Día: the picked day's total heads the list, then one row per name
+  const day = selDay(), segs = ofDay(db, day, now), rows = totals(segs);
+  $('summary').innerHTML = `<li class=total><span class=n>${dayName(day)}</span><b class=t>${fmt(busy(segs))}</b></li>`
+    + (rows.length ? rows.map(([n, ms]) => `<li>${dot(n)}<span class=n>${esc(n)}</span><span class=t>${fmt(ms)}</span></li>`).join('')
+      : '<li class=hint>Nada registrado este día</li>');
+  $('next').disabled = selDay() >= midnight(); // not the field's text: the picker's Borrar empties it, and empty shows today
 }
 
 function render() {
   // Inline SVG, not \u23F8\u25B6\u25A0 characters: Android draws some as emoji and some as text, at different sizes.
   const ICON = { pause: 'M2 1h2v8H2zM6 1h2v8H6z', play: 'M2.5 1l6.5 4-6.5 4z', stop: 'M1.5 1.5h7v7h-7z' };
   const btn = (i, a, icon, label) => `<button data-i=${i} data-a=${a} title="${label}" aria-label="${label}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="${ICON[icon]}"/></svg></button>`;
-  // newest first: with a long list, the timer you just started is the one in view
-  $('running').innerHTML = db.running.map((t, i) => `<li class="${t.start ? '' : 'paused'}">
+  // newest first: with a long list, the timer you just started is the one in view.
+  // "desde" only when the total started then: next to a resumed timer's total it would read as "6 h since 13:45"
+  $('running').innerHTML = db.running.map((t, i) => `<li class="${t.start ? '' : 'paused'}" style="--c:${esc(col(t.name))}">
     <input type=color data-i=${i} value="${esc(col(t.name))}" aria-label="Color de ${esc(t.name)}">
-    <span class=n>${esc(t.name)}</span>
-    <span class=t ${t.start ? `data-start=${t.start} data-acc=${done(t)}` : ''}>${fmt(done(t))}</span>
+    <div class=info><span class=n>${esc(t.name)}</span><div class=meta>
+      <span class=t ${t.start ? `data-start=${t.start} data-acc=${done(t)}` : ''}>${fmt(done(t))}</span>
+      <small>${!t.start ? 'en pausa' : done(t) ? `retomado ${hm(t.start)}` : `desde ${hm(t.start)}`}</small></div></div>
     ${t.start ? btn(i, 'toggle', 'pause', 'Pausar') : btn(i, 'toggle', 'play', 'Seguir')}
     ${btn(i, 'stop', 'stop', 'Terminar')}</li>`).reverse().join('');
 
@@ -177,11 +229,11 @@ function render() {
     ...db.running.map((t, i) => [t, `data-r=${i}`]).filter(([t]) => t.start),
   ].filter(([s]) => s.start < next && (s.end ?? now) > day).sort((a, b) => a[0].start - b[0].start);
   $('segs').innerHTML = segs.map(([s, ref]) => `<li><details>
-    <summary><span class=t>${hm(s.start)}–${s.end ? hm(s.end) : 'ahora'}</span>${dot(s.name)}<span class=n>${esc(s.name)}</span></summary>
+    <summary><span class=t>${hm(s.start)}–${s.end ? hm(s.end) : 'ahora'}</span>${dot(s.name)}<span class=n>${esc(s.name)}</span>${s.end ? `<span class=d>${dur(s.end - s.start)}</span>` : ''}</summary>
     <form ${ref}>
       <label>Inicio <input type=datetime-local name=start value=${local(s.start)} required></label>
       ${s.end ? `<label>Fin <input type=datetime-local name=end value=${local(s.end)} required></label>` : ''}
-      <button>Guardar</button><button name=del formnovalidate>Borrar</button>
+      <button class=primary>Guardar</button><button name=del class=danger formnovalidate>Borrar</button>
     </form></details></li>`).join('');
 
   const all = names();
@@ -190,13 +242,16 @@ function render() {
     <summary>${dot(n)}<span class=n>${esc(n)}</span></summary>
     <form data-n="${esc(n)}">
       <input name=to value="${esc(n)}" required pattern=".*\\S.*" aria-label="Nuevo nombre para ${esc(n)}">
-      <button>Renombrar</button>
+      <button class=primary>Renombrar</button>
     </form></details></li>`).join('');
 
-  // Backup reminder: 7+ days since the last backup (or since the first segment, if never backed up).
-  const days = Math.floor((now - (+localStorage.clockitBackup || db.log[0]?.start)) / 864e5);
+  $('hint').hidden = db.log.length > 0 || db.running.length > 0; // first run only, not every morning
+  // Backup reminder: 7+ calendar days since the last backup (or since the first segment, if never backed up),
+  // counted like the "El último fue…" line under Guardar respaldo so the two never disagree.
+  const last = +localStorage.clockitBackup, days = daysAgo(last || db.log[0]?.start);
   $('nag').hidden = !(days >= 7); // no data and no backup: NaN, stays hidden
   $('nagDays').textContent = days;
+  $('lastBackup').textContent = last ? `El último fue ${rel.format(-daysAgo(last), 'day')}` : 'Todavía no guardaste ninguno';
   tick();
 }
 
@@ -273,6 +328,9 @@ $('renames').onsubmit = e => {
 };
 $('day').value = todayStr();
 $('day').onchange = render;
+const step = n => { const d = new Date(selDay()); d.setDate(d.getDate() + n); $('day').value = d.toLocaleDateString('sv'); render(); };
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
 
 // Every segment ever recorded, one row each. Running timers are included with an empty "fin".
 function toCSV(db, now) {

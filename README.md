@@ -9,7 +9,7 @@ It is one HTML file with no dependencies and no build step. There is no account 
 ## What it does
 
 - Starts, pauses, resumes and stops timers. Names you have used before are suggested as you type, and each name keeps its own color. Starting a name that is already in the list resumes that timer instead of adding a second one.
-- Shows the time spent per name for any day. Overlapping time counts once, so two timers running for the same 10 minutes add 10 minutes to the total.
+- Shows how much you have tracked today, and for any day its total, the time per name and each segment with its duration. The arrows next to the date step one day at a time. Overlapping time counts once, so two timers running for the same 10 minutes add 10 minutes to the total.
 - Lets you fix mistakes: change the start or end of a recorded segment, delete it, or rename something across the whole history. Renaming to a name that already exists merges the two.
 - Exports the full history to CSV.
 - Saves and restores a JSON backup, with a reminder when the last one is 7 or more days old.
